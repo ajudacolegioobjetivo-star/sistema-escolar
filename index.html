@@ -158,8 +158,8 @@
     <div class="stats">
       <div class="stat-card"><span>Total de Alunos</span><strong id="statTotal">28</strong></div>
       <div class="stat-card"><span>Média Geral da Turma</span><strong id="statMedia">0,0</strong></div>
-      <div class="stat-card"><span>Aprovados (&ge; 6,0)</span><strong id="statAprovados">0</strong></div>
-      <div class="stat-card"><span>Recuperação (&lt; 6,0)</span><strong id="statRecup">0</strong></div>
+      <div class="stat-card"><span>Aprovados (≥ 6,0)</span><strong id="statAprovados">0</strong></div>
+      <div class="stat-card"><span>Recuperação (< 6,0)</span><strong id="statRecup">0</strong></div>
       <div class="stat-card"><span>Pareceres Preenchidos</span><strong id="statPareceres">0</strong></div>
     </div>
 
@@ -174,7 +174,7 @@
             <th>Atividades</th>
             <th>Trabalho</th>
             <th>Recuperação</th>
-            <th>Média (&divide; 2)</th>
+            <th>Média (÷ 2)</th>
             <th>Situação</th>
           </tr>
         </thead>
@@ -215,6 +215,7 @@
 
     const STORAGE_KEY = "sistema_notas_28_alunos_v1";
     const FIREBASE_URL_KEY = "sistema_notas_firebase_url";
+    const FIREBASE_URL_FIXA = "https://sistema-escolar-ee630-default-rtdb.firebaseio.com";
     let saveTimer = null;
 
     let estado = {
@@ -341,7 +342,7 @@
 
     function agendarSalvamento() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(estado));
-      const fbUrl = localStorage.getItem(FIREBASE_URL_KEY);
+      const fbUrl = localStorage.getItem(FIREBASE_URL_KEY) || FIREBASE_URL_FIXA;
       if (!fbUrl) {
         document.getElementById("syncStatus").textContent = "Salvo localmente";
         return;
@@ -371,7 +372,7 @@
       if (localData) {
         try { estado = JSON.parse(localData); } catch (e) {}
       }
-      const fbUrl = localStorage.getItem(FIREBASE_URL_KEY);
+      const fbUrl = localStorage.getItem(FIREBASE_URL_KEY) || FIREBASE_URL_FIXA;
       if (fbUrl) {
         document.getElementById("syncStatus").textContent = "Carregando nuvem...";
         try {
@@ -391,7 +392,7 @@
     }
 
     function abrirModalFirebase() {
-      document.getElementById("firebaseUrlInput").value = localStorage.getItem(FIREBASE_URL_KEY) || "";
+      document.getElementById("firebaseUrlInput").value = localStorage.getItem(FIREBASE_URL_KEY) || FIREBASE_URL_FIXA;
       document.getElementById("modalFirebase").style.display = "flex";
     }
     function fecharModalFirebase() {
