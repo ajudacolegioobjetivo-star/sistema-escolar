@@ -21,6 +21,25 @@
     }
     * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
+    .lock-screen {
+      min-height: 85vh; display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .lock-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      max-width: 390px; width: 100%; padding: 26px; box-shadow: 0 10px 25px rgba(15,23,42,0.08);
+      text-align: center;
+    }
+    .lock-card h2 { margin: 0 0 8px 0; font-size: 1.2rem; color: var(--navy); }
+    .lock-card p { margin: 0 0 18px 0; font-size: 0.88rem; color: var(--muted); }
+    .lock-card input {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border);
+      border-radius: 6px; font-size: 0.95rem; margin-bottom: 12px; text-align: center;
+    }
+    .lock-error {
+      color: var(--red-txt); background: var(--red-bg); padding: 8px 10px;
+      border-radius: 6px; font-size: 0.84rem; margin-bottom: 12px; display: none;
+    }
+    .app-shell { display: none; }
     .container { max-width: 1180px; margin: 0 auto; }
     .header {
       background: var(--navy); color: #fff; padding: 18px 22px;
@@ -28,6 +47,7 @@
       justify-content: space-between; align-items: center; gap: 12px;
     }
     .header h1 { margin: 0; font-size: 1.25rem; }
+    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     .status-badge {
       background: rgba(255,255,255,0.15); padding: 6px 12px;
       border-radius: 20px; font-size: 0.85rem;
@@ -107,79 +127,96 @@
       padding: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.2);
     }
     .modal h2 { margin-top: 0; font-size: 1.1rem; color: var(--navy); }
-    .modal textarea { width: 100%; height: 140px; font-family: monospace; font-size: 0.82rem; padding: 8px; }
     @media print {
-      .toolbar, .status-badge, button { display: none !important; }
+      .toolbar, .status-badge, button, .lock-screen { display: none !important; }
+      .app-shell { display: block !important; }
       body { background: #fff; padding: 0; }
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="header">
-      <h1>Registro de Avaliações e Parecer Dissertativo Semestral</h1>
-      <div class="status-badge" id="syncStatus">Salvo localmente</div>
+  <!-- Tela de Senha -->
+  <div class="lock-screen" id="lockScreen">
+    <div class="lock-card">
+      <h2>Acesso ao Sistema de Notas</h2>
+      <p>Digite a senha para abrir o registro de avaliações e pareceres.</p>
+      <div class="lock-error" id="lockError">Senha incorreta. Tente novamente.</div>
+      <input type="password" id="senhaInput" placeholder="Digite a senha" onkeydown="if(event.key==='Enter') verificarSenha()" />
+      <button class="btn-primary" style="width:100%;" onclick="verificarSenha()">Entrar</button>
     </div>
+  </div>
 
-    <div class="meta-grid">
-      <div class="field">
-        <label>Nome da Escola</label>
-        <input type="text" id="escola" placeholder="Digite o nome da escola" />
+  <!-- Sistema Principal -->
+  <div class="app-shell" id="appShell">
+    <div class="container">
+      <div class="header">
+        <h1>Registro de Avaliações e Parecer Dissertativo Semestral</h1>
+        <div class="header-actions">
+          <div class="status-badge" id="syncStatus">Salvo localmente</div>
+          <button class="btn-secondary" onclick="bloquearSistema()">Bloquear</button>
+        </div>
       </div>
-      <div class="field">
-        <label>Professor(a)</label>
-        <input type="text" id="professor" placeholder="Digite o nome do(a) professor(a)" />
-      </div>
-      <div class="field">
-        <label>Ano Letivo</label>
-        <input type="number" id="ano" value="2026" />
-      </div>
-      <div class="field">
-        <label>Bimestre Atual</label>
-        <select id="bimestre">
-          <option value="1º Bimestre">1º Bimestre</option>
-          <option value="2º Bimestre">2º Bimestre</option>
-          <option value="3º Bimestre">3º Bimestre</option>
-          <option value="4º Bimestre">4º Bimestre</option>
-        </select>
-      </div>
-    </div>
 
-    <div class="toolbar">
-      <button class="btn-primary" onclick="abrirModalFirebase()">Conectar Firebase (Nuvem)</button>
-      <button class="btn-secondary" onclick="exportarCSV()">Exportar Excel (CSV)</button>
-      <button class="btn-secondary" onclick="exportarJSON()">Salvar Backup (JSON)</button>
-      <button class="btn-secondary" onclick="document.getElementById('importFile').click()">Restaurar Backup</button>
-      <input type="file" id="importFile" accept=".json" style="display:none" onchange="importarJSON(event)" />
-      <button class="btn-secondary" onclick="window.print()">Imprimir Pauta</button>
-      <button class="btn-danger" onclick="limparNotas()">Limpar Notas</button>
-    </div>
+      <div class="meta-grid">
+        <div class="field">
+          <label>Nome da Escola</label>
+          <input type="text" id="escola" placeholder="Digite o nome da escola" />
+        </div>
+        <div class="field">
+          <label>Professor(a)</label>
+          <input type="text" id="professor" placeholder="Digite o nome do(a) professor(a)" />
+        </div>
+        <div class="field">
+          <label>Ano Letivo</label>
+          <input type="number" id="ano" value="2026" />
+        </div>
+        <div class="field">
+          <label>Bimestre Atual</label>
+          <select id="bimestre">
+            <option value="1º Bimestre">1º Bimestre</option>
+            <option value="2º Bimestre">2º Bimestre</option>
+            <option value="3º Bimestre">3º Bimestre</option>
+            <option value="4º Bimestre">4º Bimestre</option>
+          </select>
+        </div>
+      </div>
 
-    <div class="stats">
-      <div class="stat-card"><span>Total de Alunos</span><strong id="statTotal">28</strong></div>
-      <div class="stat-card"><span>Média Geral da Turma</span><strong id="statMedia">0,0</strong></div>
-      <div class="stat-card"><span>Aprovados (≥ 6,0)</span><strong id="statAprovados">0</strong></div>
-      <div class="stat-card"><span>Recuperação (< 6,0)</span><strong id="statRecup">0</strong></div>
-      <div class="stat-card"><span>Pareceres Preenchidos</span><strong id="statPareceres">0</strong></div>
-    </div>
+      <div class="toolbar">
+        <button class="btn-primary" onclick="abrirModalFirebase()">Conectar Firebase (Nuvem)</button>
+        <button class="btn-secondary" onclick="exportarCSV()">Exportar Excel (CSV)</button>
+        <button class="btn-secondary" onclick="exportarJSON()">Salvar Backup (JSON)</button>
+        <button class="btn-secondary" onclick="document.getElementById('importFile').click()">Restaurar Backup</button>
+        <input type="file" id="importFile" accept=".json" style="display:none" onchange="importarJSON(event)" />
+        <button class="btn-secondary" onclick="window.print()">Imprimir Pauta</button>
+        <button class="btn-danger" onclick="limparNotas()">Limpar Notas</button>
+      </div>
 
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Nº</th>
-            <th style="text-align:left">Aluno</th>
-            <th>Bimestre</th>
-            <th>Nota 1º Bim</th>
-            <th>Atividades</th>
-            <th>Trabalho</th>
-            <th>Recuperação</th>
-            <th>Média (÷ 2)</th>
-            <th>Situação</th>
-          </tr>
-        </thead>
-        <tbody id="tabelaCorpo"></tbody>
-      </table>
+      <div class="stats">
+        <div class="stat-card"><span>Total de Alunos</span><strong id="statTotal">28</strong></div>
+        <div class="stat-card"><span>Média Geral da Turma</span><strong id="statMedia">0,0</strong></div>
+        <div class="stat-card"><span>Aprovados (&ge; 6,0)</span><strong id="statAprovados">0</strong></div>
+        <div class="stat-card"><span>Recuperação (&lt; 6,0)</span><strong id="statRecup">0</strong></div>
+        <div class="stat-card"><span>Pareceres Preenchidos</span><strong id="statPareceres">0</strong></div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Nº</th>
+              <th style="text-align:left">Aluno</th>
+              <th>Bimestre</th>
+              <th>Nota 1º Bim</th>
+              <th>Atividades</th>
+              <th>Trabalho</th>
+              <th>Recuperação</th>
+              <th>Média (&divide; 2)</th>
+              <th>Situação</th>
+            </tr>
+          </thead>
+          <tbody id="tabelaCorpo"></tbody>
+        </table>
+      </div>
     </div>
   </div>
 
@@ -203,6 +240,34 @@
   </div>
 
   <script>
+    // Altere a senha abaixo para a senha desejada:
+    const SENHA_ACESSO = "escola2026";
+    const AUTH_KEY = "sistema_notas_autenticado";
+
+    function verificarSenha() {
+      const digitada = document.getElementById("senhaInput").value;
+      if (digitada === SENHA_ACESSO) {
+        sessionStorage.setItem(AUTH_KEY, "1");
+        document.getElementById("lockError").style.display = "none";
+        document.getElementById("lockScreen").style.display = "none";
+        document.getElementById("appShell").style.display = "block";
+      } else {
+        document.getElementById("lockError").style.display = "block";
+      }
+    }
+
+    function bloquearSistema() {
+      sessionStorage.removeItem(AUTH_KEY);
+      document.getElementById("senhaInput").value = "";
+      document.getElementById("appShell").style.display = "none";
+      document.getElementById("lockScreen").style.display = "flex";
+    }
+
+    if (sessionStorage.getItem(AUTH_KEY) === "1") {
+      document.getElementById("lockScreen").style.display = "none";
+      document.getElementById("appShell").style.display = "block";
+    }
+
     const NOMES_PADRAO = [
       "Ana Clara Oliveira", "Arthur Gabriel Santos", "Beatriz Almeida Costa", "Bernardo Henrique Lima",
       "Bruno Eduardo Pereira", "Camila Vitória Rodrigues", "Carlos Daniel Ferreira", "Carolina Sofia Alves",
