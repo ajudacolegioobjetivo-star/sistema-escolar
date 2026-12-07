@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistema de Notas e Parecer Dissertativo</title>
+  <style>
+    :root {
+      --navy: #1e3a5f;
+      --slate: #3b6998;
+      --ice: #ebf2f7;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --text: #1e293b;
+      --muted: #64748b;
+      --green-bg: #dcfce7;
+      --green-txt: #166534;
+      --red-bg: #fee2e2;
+      --red-txt: #991b1b;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
+    .container { max-width: 1180px; margin: 0 auto; }
+    .header {
+      background: var(--navy); color: #fff; padding: 18px 22px;
+      border-radius: 10px 10px 0 0; display: flex; flex-wrap: wrap;
+      justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .header h1 { margin: 0; font-size: 1.25rem; }
+    .status-badge {
+      background: rgba(255,255,255,0.15); padding: 6px 12px;
+      border-radius: 20px; font-size: 0.85rem;
+    }
+    .meta-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px; background: var(--card); padding: 16px;
+      border: 1px solid var(--border); border-top: none;
+    }
+    .field label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--navy); margin-bottom: 4px; }
+    .field input, .field select {
+      width: 100%; padding: 8px 10px; border: 1px solid var(--border);
+      border-radius: 6px; font-size: 0.92rem;
+    }
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 8px; background: var(--ice);
+      padding: 12px 16px; border: 1px solid var(--border); border-top: none;
+    }
+    button {
+      border: none; padding: 8px 14px; border-radius: 6px; font-weight: 600;
+      cursor: pointer; font-size: 0.85rem; transition: 0.2s;
+    }
+    .btn-primary { background: var(--navy); color: #fff; }
+    .btn-primary:hover { background: var(--slate); }
+    .btn-secondary { background: #fff; color: var(--navy); border: 1px solid var(--border); }
+    .btn-secondary:hover { background: #e2e8f0; }
+    .btn-danger { background: #fee2e2; color: #991b1b; }
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px; margin: 14px 0;
+    }
+    .stat-card {
+      background: var(--card); padding: 12px 14px; border-radius: 8px;
+      border: 1px solid var(--border); text-align: center;
+    }
+    .stat-card span { display: block; font-size: 0.78rem; color: var(--muted); }
+    .stat-card strong { font-size: 1.3rem; color: var(--navy); }
+    .table-wrap {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 8px; overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; min-width: 820px; }
+    th {
+      background: var(--slate); color: #fff; padding: 10px 8px;
+      font-size: 0.85rem; text-align: center;
+    }
+    td { padding: 7px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    tr.student-row:nth-child(4n+1) { background: #f8fafc; }
+    .num-col { text-align: center; font-weight: 700; width: 42px; }
+    .name-input { width: 100%; border: 1px solid transparent; background: transparent; font-weight: 600; padding: 4px; }
+    .name-input:focus { border-color: var(--slate); background: #fff; border-radius: 4px; outline: none; }
+    .grade-input {
+      width: 68px; text-align: center; padding: 5px; border: 1px solid var(--border);
+      border-radius: 5px; font-size: 0.9rem;
+    }
+    .avg-cell { text-align: center; font-weight: 700; color: var(--navy); }
+    .badge {
+      display: inline-block; padding: 4px 10px; border-radius: 12px;
+      font-size: 0.78rem; font-weight: 700;
+    }
+    .aprovado { background: var(--green-bg); color: var(--green-txt); }
+    .recuperacao { background: var(--red-bg); color: var(--red-txt); }
+    .pendente { background: #e2e8f0; color: #475569; }
+    .desc-row td { background: #f1f5f9; padding: 6px 12px 12px 12px; }
+    .desc-box { display: flex; flex-direction: column; gap: 4px; }
+    .desc-box label { font-size: 0.78rem; font-weight: 700; color: var(--slate); font-style: italic; }
+    .desc-box textarea {
+      width: 100%; min-height: 44px; resize: vertical; padding: 6px 8px;
+      border: 1px solid var(--border); border-radius: 6px; font-size: 0.86rem;
+    }
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.55);
+      align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal {
+      background: #fff; max-width: 520px; width: 100%; border-radius: 10px;
+      padding: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+    }
+    .modal h2 { margin-top: 0; font-size: 1.1rem; color: var(--navy); }
+    .modal textarea { width: 100%; height: 140px; font-family: monospace; font-size: 0.82rem; padding: 8px; }
+    @media print {
+      .toolbar, .status-badge, button { display: none !important; }
+      body { background: #fff; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Registro de Avaliações e Parecer Dissertativo Semestral</h1>
+      <div class="status-badge" id="syncStatus">Salvo localmente</div>
+    </div>
+
+    <div class="meta-grid">
+      <div class="field">
+        <label>Nome da Escola</label>
+        <input type="text" id="escola" placeholder="Digite o nome da escola" />
+      </div>
+      <div class="field">
+        <label>Professor(a)</label>
+        <input type="text" id="professor" placeholder="Digite o nome do(a) professor(a)" />
+      </div>
+      <div class="field">
+        <label>Ano Letivo</label>
+        <input type="number" id="ano" value="2026" />
+      </div>
+      <div class="field">
+        <label>Bimestre Atual</label>
+        <select id="bimestre">
+          <option value="1º Bimestre">1º Bimestre</option>
+          <option value="2º Bimestre">2º Bimestre</option>
+          <option value="3º Bimestre">3º Bimestre</option>
+          <option value="4º Bimestre">4º Bimestre</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <button class="btn-primary" onclick="abrirModalFirebase()">Conectar Firebase (Nuvem)</button>
+      <button class="btn-secondary" onclick="exportarCSV()">Exportar Excel (CSV)</button>
+      <button class="btn-secondary" onclick="exportarJSON()">Salvar Backup (JSON)</button>
+      <button class="btn-secondary" onclick="document.getElementById('importFile').click()">Restaurar Backup</button>
+      <input type="file" id="importFile" accept=".json" style="display:none" onchange="importarJSON(event)" />
+      <button class="btn-secondary" onclick="window.print()">Imprimir Pauta</button>
+      <button class="btn-danger" onclick="limparNotas()">Limpar Notas</button>
+    </div>
+
+    <div class="stats">
+      <div class="stat-card"><span>Total de Alunos</span><strong id="statTotal">28</strong></div>
+      <div class="stat-card"><span>Média Geral da Turma</span><strong id="statMedia">0,0</strong></div>
+      <div class="stat-card"><span>Aprovados (&ge; 6,0)</span><strong id="statAprovados">0</strong></div>
+      <div class="stat-card"><span>Recuperação (&lt; 6,0)</span><strong id="statRecup">0</strong></div>
+      <div class="stat-card"><span>Pareceres Preenchidos</span><strong id="statPareceres">0</strong></div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Nº</th>
+            <th style="text-align:left">Aluno</th>
+            <th>Bimestre</th>
+            <th>Nota 1º Bim</th>
+            <th>Atividades</th>
+            <th>Trabalho</th>
+            <th>Recuperação</th>
+            <th>Média (&divide; 2)</th>
+            <th>Situação</th>
+          </tr>
+        </thead>
+        <tbody id="tabelaCorpo"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Modal Firebase -->
+  <div class="modal-backdrop" id="modalFirebase">
+    <div class="modal">
+      <h2>Conectar Firebase Realtime Database</h2>
+      <p style="font-size:0.86rem; color:#475569;">
+        Cole abaixo a URL do seu banco Realtime Database (ex.: <code>https://seu-projeto-default-rtdb.firebaseio.com</code>) para sincronizar os dados automaticamente em qualquer aparelho:
+      </p>
+      <div class="field" style="margin-bottom:12px;">
+        <label>Database URL do Firebase</label>
+        <input type="text" id="firebaseUrlInput" placeholder="https://seu-projeto-default-rtdb.firebaseio.com" />
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button class="btn-secondary" onclick="fecharModalFirebase()">Cancelar</button>
+        <button class="btn-danger" onclick="desconectarFirebase()">Desconectar</button>
+        <button class="btn-primary" onclick="salvarConfigFirebase()">Salvar e Sincronizar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const NOMES_PADRAO = [
+      "Ana Clara Oliveira", "Arthur Gabriel Santos", "Beatriz Almeida Costa", "Bernardo Henrique Lima",
+      "Bruno Eduardo Pereira", "Camila Vitória Rodrigues", "Carlos Daniel Ferreira", "Carolina Sofia Alves",
+      "Cauã Lucas Martins", "Clara Beatriz Souza", "Daniel Augusto Ribeiro", "Davi Luiz Carvalho",
+      "Eduarda Helena Gomes", "Enzo Gabriel Barbosa", "Fernanda Cristina Rocha", "Gabriel Henrique Dias",
+      "Gabriela Moreira Mendes", "Guilherme Augusto Araújo", "Gustavo Henrique Cardoso", "Helena Sofia Teixeira",
+      "Henrique Matheus Correia", "Isabella Vitória Monteiro", "João Pedro Nascimento", "Júlia Gabriela Freitas",
+      "Larissa Fernanda Pinto", "Laura Beatriz Vieira", "Leonardo Rafael Castro", "Lucas Gabriel Nogueira"
+    ];
+
+    const STORAGE_KEY = "sistema_notas_28_alunos_v1";
+    const FIREBASE_URL_KEY = "sistema_notas_firebase_url";
+    let saveTimer = null;
+
+    let estado = {
+      escola: "",
+      professor: "",
+      ano: "2026",
+      bimestre: "1º Bimestre",
+      alunos: NOMES_PADRAO.map((nome, idx) => ({
+        id: idx + 1,
+        nome,
+        n1: "",
+        ativ: "",
+        trab: "",
+        rec: "",
+        parecer: ""
+      }))
+    };
+
+    function calcularMedia(a) {
+      const vals = [a.n1, a.ativ, a.trab, a.rec].filter(v => v !== "" && !isNaN(parseFloat(v)));
+      if (vals.length === 0) return null;
+      const soma = vals.reduce((acc, v) => acc + parseFloat(v), 0);
+      return soma / 2.0;
+    }
+
+    function renderizar() {
+      document.getElementById("escola").value = estado.escola || "";
+      document.getElementById("professor").value = estado.professor || "";
+      document.getElementById("ano").value = estado.ano || "2026";
+      document.getElementById("bimestre").value = estado.bimestre || "1º Bimestre";
+
+      const tbody = document.getElementById("tabelaCorpo");
+      tbody.innerHTML = "";
+
+      estado.alunos.forEach((a, i) => {
+        const media = calcularMedia(a);
+        const mediaTxt = media === null ? "-" : media.toFixed(1).replace(".", ",");
+        let sitClass = "pendente", sitTxt = "Pendente";
+        if (media !== null) {
+          if (media >= 6.0) { sitClass = "aprovado"; sitTxt = "Aprovado"; }
+          else { sitClass = "recuperacao"; sitTxt = "Recuperação"; }
+        }
+
+        const tr = document.createElement("tr");
+        tr.className = "student-row";
+        tr.innerHTML = `
+          <td class="num-col">${a.id}</td>
+          <td><input class="name-input" value="${a.nome}" onchange="atualizarAluno(${i}, 'nome', this.value)" /></td>
+          <td style="text-align:center; font-size:0.85rem;">${estado.bimestre}</td>
+          <td style="text-align:center"><input type="number" step="0.1" min="0" max="20" class="grade-input" value="${a.n1}" oninput="atualizarAluno(${i}, 'n1', this.value)" /></td>
+          <td style="text-align:center"><input type="number" step="0.1" min="0" max="20" class="grade-input" value="${a.ativ}" oninput="atualizarAluno(${i}, 'ativ', this.value)" /></td>
+          <td style="text-align:center"><input type="number" step="0.1" min="0" max="20" class="grade-input" value="${a.trab}" oninput="atualizarAluno(${i}, 'trab', this.value)" /></td>
+          <td style="text-align:center"><input type="number" step="0.1" min="0" max="20" class="grade-input" value="${a.rec}" oninput="atualizarAluno(${i}, 'rec', this.value)" /></td>
+          <td class="avg-cell" id="avg-${i}">${mediaTxt}</td>
+          <td style="text-align:center"><span class="badge ${sitClass}" id="sit-${i}">${sitTxt}</span></td>
+        `;
+        tbody.appendChild(tr);
+
+        const trDesc = document.createElement("tr");
+        trDesc.className = "desc-row";
+        trDesc.innerHTML = `
+          <td colspan="9">
+            <div class="desc-box">
+              <label>Parecer Dissertativo Semestral — ${a.nome}:</label>
+              <textarea placeholder="Digite as observações pedagógicas e o desempenho dissertativo durante o semestre..." oninput="atualizarAluno(${i}, 'parecer', this.value)">${a.parecer || ""}</textarea>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(trDesc);
+      });
+
+      atualizarResumo();
+    }
+
+    function atualizarAluno(idx, campo, valor) {
+      estado.alunos[idx][campo] = valor;
+      if (["n1", "ativ", "trab", "rec"].includes(campo)) {
+        const media = calcularMedia(estado.alunos[idx]);
+        const avgEl = document.getElementById(`avg-${idx}`);
+        const sitEl = document.getElementById(`sit-${idx}`);
+        if (media === null) {
+          avgEl.textContent = "-";
+          sitEl.className = "badge pendente";
+          sitEl.textContent = "Pendente";
+        } else {
+          avgEl.textContent = media.toFixed(1).replace(".", ",");
+          if (media >= 6.0) {
+            sitEl.className = "badge aprovado";
+            sitEl.textContent = "Aprovado";
+          } else {
+            sitEl.className = "badge recuperacao";
+            sitEl.textContent = "Recuperação";
+          }
+        }
+      }
+      atualizarResumo();
+      agendarSalvamento();
+    }
+
+    function atualizarResumo() {
+      let somaMedias = 0, qtdComMedia = 0, aprovados = 0, recup = 0, pareceres = 0;
+      estado.alunos.forEach(a => {
+        const m = calcularMedia(a);
+        if (m !== null) {
+          somaMedias += m;
+          qtdComMedia++;
+          if (m >= 6.0) aprovados++; else recup++;
+        }
+        if ((a.parecer || "").trim().length > 0) pareceres++;
+      });
+      document.getElementById("statMedia").textContent = qtdComMedia ? (somaMedias / qtdComMedia).toFixed(1).replace(".", ",") : "0,0";
+      document.getElementById("statAprovados").textContent = aprovados;
+      document.getElementById("statRecup").textContent = recup;
+      document.getElementById("statPareceres").textContent = pareceres;
+    }
+
+    ["escola", "professor", "ano", "bimestre"].forEach(id => {
+      document.getElementById(id).addEventListener("input", e => {
+        estado[id] = e.target.value;
+        if (id === "bimestre") renderizar();
+        agendarSalvamento();
+      });
+    });
+
+    function agendarSalvamento() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(estado));
+      const fbUrl = localStorage.getItem(FIREBASE_URL_KEY);
+      if (!fbUrl) {
+        document.getElementById("syncStatus").textContent = "Salvo localmente";
+        return;
+      }
+      document.getElementById("syncStatus").textContent = "Salvando na nuvem...";
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => salvarNoFirebase(fbUrl), 800);
+    }
+
+    async function salvarNoFirebase(baseUrl) {
+      try {
+        const cleanUrl = baseUrl.replace(/\/$/, "");
+        const res = await fetch(`${cleanUrl}/turma28.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(estado)
+        });
+        if (!res.ok) throw new Error("Erro HTTP");
+        document.getElementById("syncStatus").textContent = "Sincronizado com Firebase";
+      } catch (err) {
+        document.getElementById("syncStatus").textContent = "Erro ao sincronizar (salvo local)";
+      }
+    }
+
+    async function carregarInicial() {
+      const localData = localStorage.getItem(STORAGE_KEY);
+      if (localData) {
+        try { estado = JSON.parse(localData); } catch (e) {}
+      }
+      const fbUrl = localStorage.getItem(FIREBASE_URL_KEY);
+      if (fbUrl) {
+        document.getElementById("syncStatus").textContent = "Carregando nuvem...";
+        try {
+          const cleanUrl = fbUrl.replace(/\/$/, "");
+          const res = await fetch(`${cleanUrl}/turma28.json`);
+          const data = await res.json();
+          if (data && data.alunos) {
+            estado = data;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(estado));
+          }
+          document.getElementById("syncStatus").textContent = "Sincronizado com Firebase";
+        } catch (e) {
+          document.getElementById("syncStatus").textContent = "Offline (usando dados locais)";
+        }
+      }
+      renderizar();
+    }
+
+    function abrirModalFirebase() {
+      document.getElementById("firebaseUrlInput").value = localStorage.getItem(FIREBASE_URL_KEY) || "";
+      document.getElementById("modalFirebase").style.display = "flex";
+    }
+    function fecharModalFirebase() {
+      document.getElementById("modalFirebase").style.display = "none";
+    }
+    function salvarConfigFirebase() {
+      const url = document.getElementById("firebaseUrlInput").value.trim();
+      if (!url.startsWith("http")) {
+        alert("Insira uma URL válida do Firebase Realtime Database.");
+        return;
+      }
+      localStorage.setItem(FIREBASE_URL_KEY, url);
+      fecharModalFirebase();
+      salvarNoFirebase(url);
+    }
+    function desconectarFirebase() {
+      localStorage.removeItem(FIREBASE_URL_KEY);
+      document.getElementById("syncStatus").textContent = "Salvo localmente";
+      fecharModalFirebase();
+    }
+
+    function exportarCSV() {
+      let csv = "\uFEFFEscola;Professor;Ano;Bimestre;Nº;Aluno;Nota 1º Bimestre;Atividades;Trabalho;Recuperação;Média;Situação;Parecer Dissertativo\n";
+      estado.alunos.forEach(a => {
+        const m = calcularMedia(a);
+        const mTxt = m === null ? "" : m.toFixed(1).replace(".", ",");
+        const sit = m === null ? "Pendente" : (m >= 6 ? "Aprovado" : "Recuperação");
+        const parecerLimpo = (a.parecer || "").replace(/[\r\n;]+/g, " ");
+        csv += `"${estado.escola}";"${estado.professor}";"${estado.ano}";"${estado.bimestre}";${a.id};"${a.nome}";"${a.n1}";"${a.ativ}";"${a.trab}";"${a.rec}";"${mTxt}";"${sit}";"${parecerLimpo}"\n`;
+      });
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "notas_e_parecer_28_alunos.csv";
+      link.click();
+    }
+
+    function exportarJSON() {
+      const blob = new Blob([JSON.stringify(estado, null, 2)], { type: "application/json" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "backup_sistema_notas.json";
+      link.click();
+    }
+
+    function importarJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && parsed.alunos) {
+            estado = parsed;
+            renderizar();
+            agendarSalvamento();
+          }
+        } catch (err) {
+          alert("Arquivo JSON inválido.");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function limparNotas() {
+      if (!confirm("Deseja apagar todas as notas e pareceres lançados?")) return;
+      estado.alunos.forEach(a => { a.n1 = ""; a.ativ = ""; a.trab = ""; a.rec = ""; a.parecer = ""; });
+      renderizar();
+      agendarSalvamento();
+    }
+
+    carregarInicial();
+  </script>
+</body>
+</html>
