@@ -62,6 +62,10 @@
       width: 100%; padding: 8px 10px; border: 1px solid var(--border);
       border-radius: 6px; font-size: 0.92rem;
     }
+    .periodo-banner {
+      background: #dbeafe; color: #1e3a8a; padding: 9px 16px; font-size: 0.86rem;
+      font-weight: 600; border-left: 1px solid var(--border); border-right: 1px solid var(--border);
+    }
     .toolbar {
       display: flex; flex-wrap: wrap; gap: 8px; background: var(--ice);
       padding: 12px 16px; border: 1px solid var(--border); border-top: none;
@@ -181,14 +185,18 @@
         </div>
       </div>
 
+      <div class="periodo-banner" id="periodoBanner">
+        Editando registros exclusivos de: 2026 — 1º Bimestre
+      </div>
+
       <div class="toolbar">
         <button class="btn-primary" onclick="abrirModalFirebase()">Conectar Firebase (Nuvem)</button>
-        <button class="btn-secondary" onclick="exportarCSV()">Exportar Excel (CSV)</button>
-        <button class="btn-secondary" onclick="exportarJSON()">Salvar Backup (JSON)</button>
+        <button class="btn-secondary" onclick="exportarCSV()">Exportar Bimestre (CSV)</button>
+        <button class="btn-secondary" onclick="exportarJSON()">Salvar Backup Completo (JSON)</button>
         <button class="btn-secondary" onclick="document.getElementById('importFile').click()">Restaurar Backup</button>
         <input type="file" id="importFile" accept=".json" style="display:none" onchange="importarJSON(event)" />
         <button class="btn-secondary" onclick="window.print()">Imprimir Pauta</button>
-        <button class="btn-danger" onclick="limparNotas()">Limpar Notas</button>
+        <button class="btn-danger" onclick="limparNotas()">Limpar Notas deste Bimestre</button>
       </div>
 
       <div class="stats">
@@ -205,7 +213,7 @@
             <tr>
               <th>Nº</th>
               <th style="text-align:left">Aluno</th>
-              <th>Bimestre</th>
+              <th>Período</th>
               <th>Nota 1º Bim</th>
               <th>Atividades</th>
               <th>Trabalho</th>
@@ -278,17 +286,15 @@
       "Larissa Fernanda Pinto", "Laura Beatriz Vieira", "Leonardo Rafael Castro", "Lucas Gabriel Nogueira"
     ];
 
-    const STORAGE_KEY = "sistema_notas_28_alunos_v1";
+    const STORAGE_KEY = "sistema_notas_28_alunos_v2";
+    const LEGACY_STORAGE_KEY = "sistema_notas_28_alunos_v1";
     const FIREBASE_URL_KEY = "sistema_notas_firebase_url";
     const FIREBASE_URL_FIXA = "https://sistema-escolar-ee630-default-rtdb.firebaseio.com";
     let saveTimer = null;
 
-    let estado = {
-      escola: "",
-      professor: "",
-      ano: "2026",
-      bimestre: "1º Bimestre",
-      alunos: NOMES_PADRAO.map((nome, idx) => ({
+    function criarListaAlunosVazia(nomesBase) {
+      const nomes = Array.isArray(nomesBase) && nomesBase.length === 28 ? nomesBase : NOMES_PADRAO;
+      return nomes.map((nome, idx) => ({
         id: idx + 1,
         nome,
         n1: "",
@@ -296,8 +302,98 @@
         trab: "",
         rec: "",
         parecer: ""
-      }))
+      }));
+    }
+
+    let estado = {
+      escola: "",
+      professor: "",
+      ano: "2026",
+      bimestre: "1º Bimestre",
+      nomes: [...NOMES_PADRAO],
+      periodos: {
+        "2026_1º Bimestre": criarListaAlunosVazia(NOMES_PADRAO)
+      }
     };
+
+    function getChavePeriodo(ano, bimestre) {
+      const anoLimpo = String(ano || "2026").trim() || "2026";
+      const bimLimpo = String(bimestre || "1º Bimestre").trim() || "1º Bimestre";
+      return `${anoLimpo}_${bimLimpo}`;
+    }
+
+    function normalizarEstado(raw) {
+      if (!raw || typeof raw !== "object") return estado;
+
+      const anoAtual = String(raw.ano || "2026").trim() || "2026";
+      const bimAtual = String(raw.bimestre || "1º Bimestre").trim() || "1º Bimestre";
+
+      // Migração automática do formato antigo (sem separação por ano/bimestre)
+      if (!raw.periodos && Array.isArray(raw.alunos)) {
+        const nomesMigrados = raw.alunos.map((a, idx) => a.nome || NOMES_PADRAO[idx]);
+        const chaveInicial = getChavePeriodo(anoAtual, bimAtual);
+        return {
+          escola: raw.escola || "",
+          professor: raw.professor || "",
+          ano: anoAtual,
+          bimestre: bimAtual,
+          nomes: nomesMigrados,
+          periodos: {
+            [chaveInicial]: raw.alunos.map((a, idx) => ({
+              id: idx + 1,
+              nome: nomesMigrados[idx],
+              n1: a.n1 ?? "",
+              ativ: a.ativ ?? "",
+              trab: a.trab ?? "",
+              rec: a.rec ?? "",
+              parecer: a.parecer ?? ""
+            }))
+          }
+        };
+      }
+
+      const nomes = Array.isArray(raw.nomes) && raw.nomes.length === 28 ? [...raw.nomes] : [...NOMES_PADRAO];
+      const periodos = raw.periodos && typeof raw.periodos === "object" ? { ...raw.periodos } : {};
+      const chaveAtiva = getChavePeriodo(anoAtual, bimAtual);
+
+      if (!Array.isArray(periodos[chaveAtiva])) {
+        periodos[chaveAtiva] = criarListaAlunosVazia(nomes);
+      }
+
+      // Garante sincronia dos nomes e estrutura completa em todos os períodos existentes
+      Object.keys(periodos).forEach(chave => {
+        const lista = Array.isArray(periodos[chave]) ? periodos[chave] : [];
+        periodos[chave] = nomes.map((nome, idx) => {
+          const item = lista[idx] || {};
+          return {
+            id: idx + 1,
+            nome,
+            n1: item.n1 ?? "",
+            ativ: item.ativ ?? "",
+            trab: item.trab ?? "",
+            rec: item.rec ?? "",
+            parecer: item.parecer ?? ""
+          };
+        });
+      });
+
+      return {
+        escola: raw.escola || "",
+        professor: raw.professor || "",
+        ano: anoAtual,
+        bimestre: bimAtual,
+        nomes,
+        periodos
+      };
+    }
+
+    function obterAlunosDoPeriodoAtual() {
+      const chave = getChavePeriodo(estado.ano, estado.bimestre);
+      if (!Array.isArray(estado.periodos[chave])) {
+        estado.periodos[chave] = criarListaAlunosVazia(estado.nomes);
+      }
+      return estado.periodos[chave];
+    }
 
     function calcularMedia(a) {
       const vals = [a.n1, a.ativ, a.trab, a.rec].filter(v => v !== "" && !isNaN(parseFloat(v)));
@@ -311,11 +407,14 @@
       document.getElementById("professor").value = estado.professor || "";
       document.getElementById("ano").value = estado.ano || "2026";
       document.getElementById("bimestre").value = estado.bimestre || "1º Bimestre";
+      document.getElementById("periodoBanner").textContent =
+        `Editando registros exclusivos de: ${estado.ano || "2026"} — ${estado.bimestre || "1º Bimestre"}`;
 
+      const alunosAtuais = obterAlunosDoPeriodoAtual();
       const tbody = document.getElementById("tabelaCorpo");
       tbody.innerHTML = "";
 
-      estado.alunos.forEach((a, i) => {
+      alunosAtuais.forEach((a, i) => {
         const media = calcularMedia(a);
         const mediaTxt = media === null ? "-" : media.toFixed(1).replace(".", ",");
         let sitClass = "pendente", sitTxt = "Pendente";
@@ -329,7 +428,7 @@
         tr.innerHTML = `
           <td class="num-col">${a.id}</td>
           <td><input class="name-input" value="${a.nome}" onchange="atualizarAluno(${i}, 'nome', this.value)" /></td>
-          <td style="text-align:center; font-size:0.85rem;">${estado.bimestre}</td>
+          <td style="text-align:center; font-size:0.82rem;"><strong>${estado.bimestre}</strong><br><span style="color:#64748b;">${estado.ano}</span></td>
           <td style="text-align:center"><input type="number" step="0.1" min="0" max="20" class="grade-input" value="${a.n1}" oninput="atualizarAluno(${i}, 'n1', this.value)" /></td>
           <td style="text-align:center"><input type="number" step="0.1" min="0" max="20" class="grade-input" value="${a.ativ}" oninput="atualizarAluno(${i}, 'ativ', this.value)" /></td>
           <td style="text-align:center"><input type="number" step="0.1" min="0" max="20" class="grade-input" value="${a.trab}" oninput="atualizarAluno(${i}, 'trab', this.value)" /></td>
@@ -344,8 +443,8 @@
         trDesc.innerHTML = `
           <td colspan="9">
             <div class="desc-box">
-              <label>Parecer Dissertativo Semestral — ${a.nome}:</label>
-              <textarea placeholder="Digite as observações pedagógicas e o desempenho dissertativo durante o semestre..." oninput="atualizarAluno(${i}, 'parecer', this.value)">${a.parecer || ""}</textarea>
+              <label>Parecer Dissertativo (${estado.bimestre} / ${estado.ano}) — ${a.nome}:</label>
+              <textarea placeholder="Digite as observações pedagógicas e o desempenho dissertativo neste bimestre..." oninput="atualizarAluno(${i}, 'parecer', this.value)">${a.parecer || ""}</textarea>
             </div>
           </td>
         `;
@@ -356,9 +455,23 @@
     }
 
     function atualizarAluno(idx, campo, valor) {
-      estado.alunos[idx][campo] = valor;
+      const alunosAtuais = obterAlunosDoPeriodoAtual();
+      alunosAtuais[idx][campo] = valor;
+
+      if (campo === "nome") {
+        estado.nomes[idx] = valor;
+        Object.keys(estado.periodos).forEach(chave => {
+          if (estado.periodos[chave] && estado.periodos[chave][idx]) {
+            estado.periodos[chave][idx].nome = valor;
+          }
+        });
+        renderizar();
+        agendarSalvamento();
+        return;
+      }
+
       if (["n1", "ativ", "trab", "rec"].includes(campo)) {
-        const media = calcularMedia(estado.alunos[idx]);
+        const media = calcularMedia(alunosAtuais[idx]);
         const avgEl = document.getElementById(`avg-${idx}`);
         const sitEl = document.getElementById(`sit-${idx}`);
         if (media === null) {
@@ -381,8 +494,9 @@
     }
 
     function atualizarResumo() {
+      const alunosAtuais = obterAlunosDoPeriodoAtual();
       let somaMedias = 0, qtdComMedia = 0, aprovados = 0, recup = 0, pareceres = 0;
-      estado.alunos.forEach(a => {
+      alunosAtuais.forEach(a => {
         const m = calcularMedia(a);
         if (m !== null) {
           somaMedias += m;
@@ -397,12 +511,26 @@
       document.getElementById("statPareceres").textContent = pareceres;
     }
 
-    ["escola", "professor", "ano", "bimestre"].forEach(id => {
+    ["escola", "professor"].forEach(id => {
       document.getElementById(id).addEventListener("input", e => {
         estado[id] = e.target.value;
-        if (id === "bimestre") renderizar();
         agendarSalvamento();
       });
+    });
+
+    document.getElementById("bimestre").addEventListener("change", e => {
+      estado.bimestre = e.target.value;
+      obterAlunosDoPeriodoAtual();
+      renderizar();
+      agendarSalvamento();
+    });
+
+    document.getElementById("ano").addEventListener("change", e => {
+      const novoAno = String(e.target.value || "2026").trim() || "2026";
+      estado.ano = novoAno;
+      obterAlunosDoPeriodoAtual();
+      renderizar();
+      agendarSalvamento();
     });
 
     function agendarSalvamento() {
@@ -433,9 +561,11 @@
     }
 
     async function carregarInicial() {
-      const localData = localStorage.getItem(STORAGE_KEY);
+      const localData = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
       if (localData) {
-        try { estado = JSON.parse(localData); } catch (e) {}
+        try {
+          estado = normalizarEstado(JSON.parse(localData));
+        } catch (e) {}
       }
       const fbUrl = localStorage.getItem(FIREBASE_URL_KEY) || FIREBASE_URL_FIXA;
       if (fbUrl) {
@@ -444,8 +574,8 @@
           const cleanUrl = fbUrl.replace(/\/$/, "");
           const res = await fetch(`${cleanUrl}/turma28.json`);
           const data = await res.json();
-          if (data && data.alunos) {
-            estado = data;
+          if (data && (data.periodos || data.alunos)) {
+            estado = normalizarEstado(data);
             localStorage.setItem(STORAGE_KEY, JSON.stringify(estado));
           }
           document.getElementById("syncStatus").textContent = "Sincronizado com Firebase";
@@ -480,8 +610,9 @@
     }
 
     function exportarCSV() {
+      const alunosAtuais = obterAlunosDoPeriodoAtual();
       let csv = "\uFEFFEscola;Professor;Ano;Bimestre;Nº;Aluno;Nota 1º Bimestre;Atividades;Trabalho;Recuperação;Média;Situação;Parecer Dissertativo\n";
-      estado.alunos.forEach(a => {
+      alunosAtuais.forEach(a => {
         const m = calcularMedia(a);
         const mTxt = m === null ? "" : m.toFixed(1).replace(".", ",");
         const sit = m === null ? "Pendente" : (m >= 6 ? "Aprovado" : "Recuperação");
@@ -491,7 +622,8 @@
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
-      link.download = "notas_e_parecer_28_alunos.csv";
+      const nomeArq = `notas_${estado.ano}_${estado.bimestre.replace(/\s+/g, "_")}.csv`;
+      link.download = nomeArq;
       link.click();
     }
 
@@ -499,7 +631,7 @@
       const blob = new Blob([JSON.stringify(estado, null, 2)], { type: "application/json" });
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
-      link.download = "backup_sistema_notas.json";
+      link.download = "backup_sistema_notas_todos_periodos.json";
       link.click();
     }
 
@@ -510,8 +642,8 @@
       reader.onload = e => {
         try {
           const parsed = JSON.parse(e.target.result);
-          if (parsed && parsed.alunos) {
-            estado = parsed;
+          if (parsed && (parsed.periodos || parsed.alunos)) {
+            estado = normalizarEstado(parsed);
             renderizar();
             agendarSalvamento();
           }
@@ -523,8 +655,9 @@
     }
 
     function limparNotas() {
-      if (!confirm("Deseja apagar todas as notas e pareceres lançados?")) return;
-      estado.alunos.forEach(a => { a.n1 = ""; a.ativ = ""; a.trab = ""; a.rec = ""; a.parecer = ""; });
+      if (!confirm(`Deseja apagar todas as notas e pareceres apenas de ${estado.bimestre} (${estado.ano})?`)) return;
+      const alunosAtuais = obterAlunosDoPeriodoAtual();
+      alunosAtuais.forEach(a => { a.n1 = ""; a.ativ = ""; a.trab = ""; a.rec = ""; a.parecer = ""; });
       renderizar();
       agendarSalvamento();
     }
